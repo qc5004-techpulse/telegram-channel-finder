@@ -5,6 +5,14 @@
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <title>باحث قنوات تليجرام — بحث بكلمة ومدى سعر، وبحث عن نص</title>
   <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}" />
+  <style>
+    .auth-connected { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; margin-bottom: 10px; }
+    .btn-danger { background: #b3261e; color: #fff; border: 0; }
+    .btn-danger:hover { background: #8f1d17; }
+    .setup-note { background: #f4f8f7; border: 1px solid #dbe7e4; border-radius: 12px; padding: 12px 14px; margin-bottom: 12px; font-size: 14px; line-height: 1.9; }
+    .setup-note ol { margin: 8px 18px 0 0; padding: 0; }
+    .setup-note code { background: #e7efec; border-radius: 6px; padding: 1px 5px; }
+  </style>
 </head>
 <body>
 <div class="page">
@@ -20,6 +28,7 @@
     <div class="topbar-side">
       {% if mock_mode %}<span class="pill pill-warn">وضع التجربة (بيانات وهمية)</span>{% endif %}
       <button class="btn btn-ghost" id="authToggle" type="button">حساب تليجرام</button>
+      <a class="btn btn-ghost" href="/settings/password" style="text-decoration:none">تغيير الباسورد</a>
       <a class="btn btn-ghost" href="/logout" style="text-decoration:none">خروج</a>
     </div>
   </header>
@@ -32,6 +41,15 @@
     </div>
 
     <div class="auth-state" id="authState">بنتحقق من الجلسة…</div>
+
+    <div class="auth-step hidden" id="stepAuthorized">
+      <div class="auth-connected">
+        <span class="pill pill-ok">الجلسة شغّالة — مسجّل دخول</span>
+        <button class="btn btn-danger" id="disconnectBtn" type="button">فصل الحساب</button>
+      </div>
+      <p class="hint">فصل الحساب بيمسح الجلسة من السيرفر ويقطع الاتصال بتليجرام، وهتحتاج تسجّل دخول تاني بعدها.</p>
+      <p class="hint">وللأمان، تقدر تلغي أي جلسة من تليجرام نفسه: الإعدادات ← الأجهزة ← إنهاء الجلسات التانية.</p>
+    </div>
 
     <div class="auth-step hidden" id="stepSetup">
       <div class="setup-note">

@@ -150,18 +150,21 @@
       if (mockMode) {
         $("authState").innerHTML = "وضع التجربة شغّال: مفيش اتصال بتليجرام، والنتايج بيانات وهمية للتجربة.";
         ["stepSetup", "stepPhone", "stepCode", "stepPassword"].forEach((id) => $(id).classList.add("hidden"));
+        $("stepAuthorized").classList.remove("hidden");
       } else if (!data.has_credentials) {
         $("authState").innerHTML = '<span class="pill pill-bad">محتاج مفاتيح تليجرام</span> املأ API_ID و API_HASH الأول.';
-        ["stepPhone", "stepCode", "stepPassword"].forEach((id) => $(id).classList.add("hidden"));
+        ["stepAuthorized", "stepPhone", "stepCode", "stepPassword"].forEach((id) => $(id).classList.add("hidden"));
         $("stepSetup").classList.remove("hidden");
         $("authCard").classList.remove("hidden");
       } else if (data.authorized) {
         $("authState").innerHTML = '<span class="pill pill-ok">الجلسة شغّالة — مسجّل دخول</span>';
         ["stepSetup", "stepPhone", "stepCode", "stepPassword"].forEach((id) => $(id).classList.add("hidden"));
+        $("stepAuthorized").classList.remove("hidden");
       } else {
         const err = data.error ? " — " + data.error : "";
         $("authState").innerHTML = '<span class="pill pill-bad">مش مسجّل دخول</span> سجّل رقمك الأول.' + err;
         $("stepSetup").classList.add("hidden");
+        $("stepAuthorized").classList.add("hidden");
         $("stepPhone").classList.remove("hidden");
         $("authCard").classList.remove("hidden");
       }
@@ -172,6 +175,19 @@
 
   function bindAuth() {
     $("authToggle").addEventListener("click", () => $("authCard").classList.toggle("hidden"));
+
+    $("disconnectBtn").addEventListener("click", async () => {
+      if (!window.confirm("متأكد إنك عايز تفصل الحساب؟ الجلسة هتتشال من السيرفر وهتحتاج تسجّل دخول تاني.")) return;
+      $("disconnectBtn").disabled = true;
+      try {
+        const data = await api("/api/auth/logout", {});
+        if (!data.ok) return toast(data.error || "مش قادر أفصل الحساب.", "err");
+        toast("تم فصل الحساب، والجلسة اتشالت من السيرفر.", "ok");
+        refreshStatus();
+      } finally {
+        $("disconnectBtn").disabled = false;
+      }
+    });
 
     $("saveSetupBtn").addEventListener("click", async () => {
       const apiId = $("apiIdInput").value.trim();

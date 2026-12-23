@@ -19,6 +19,8 @@
     MOCK_MODE=1         (اختياري) وضع تجربة ببيانات وهمية
 """
 
+import base64
+import hashlib
 import hmac
 import io
 import json
@@ -109,10 +111,53 @@ if not MOCK_MODE:
     try:
         session_store.load()
         load_saved_credentials()
+        load_password_hash()
     except Exception:  # noqa: BLE001
         pass
 
 CONFIG_ROW_ID = 2  # صف إعدادات التطبيق (API_ID/API_HASH) في نفس الجدول
+PASSWORD_ROW_ID = 3  # صف باسورد الموقع (لو المستخدم غيّره من داخل الموقع)
+_password_state = {"salt": None, "hash": None}
+
+
+def _hash_password(password, salt=None):
+    salt = salt or secrets.token_bytes(16)
+    digest = hashlib.scrypt(password.encode("utf-8"), salt=salt, n=2 ** 14, r=8, p=1, dklen=32)
+    return base64.b64encode(salt).decode(), base64.b64encode(digest).decode()
+
+
+def load_password_hash():
+    raw = session_store.load_row(PASSWORD_ROW_ID)
+    if not raw:
+        return
+    try:
+        data = json.loads(raw)
+        salt = data.get("salt") or ""
+        digest = data.get("hash") or ""
+    except Exception:  # noqa: BLE001
+        return
+    if salt and digest:
+        _password_state["salt"] = salt
+        _password_state["hash"] = digest
+
+
+def verify_password(given):
+    """بيتحقق من باسورد الموقع: الباسورد المخصص (لو اتغير من الموقع) أو متغير البيئة."""
+    if not given:
+        return False
+    if _password_state["salt"] and _password_state["hash"]:
+        _, digest = _hash_password(given, base64.b64decode(_password_state["salt"]))
+        return hmac.compare_digest(digest, _password_state["hash"])
+    return bool(APP_PASSWORD) and hmac.compare_digest(given, APP_PASSWORD)
+
+
+def save_new_password(new_password):
+    salt_b64, digest_b64 = _hash_password(new_password)
+    if not session_store.save_row(PASSWORD_ROW_ID, json.dumps({"salt": salt_b64, "hash": digest_b64})):
+        return False
+    _password_state["salt"] = salt_b64
+    _password_state["hash"] = digest_b64
+    return True
 
 
 def _apply_credentials(api_id, api_hash):
@@ -257,7 +302,7 @@ def login():
             error = "محاولات كتير غلط. استنى ١٠ دقايق وجرّب تاني."
         else:
             given = (request.form.get("password") or "").strip()
-            if given and hmac.compare_digest(given, APP_PASSWORD):
+            if verify_password(given):
                 session.clear()
                 session.permanent = True
                 session["auth"] = True
@@ -271,6 +316,27 @@ def login():
 def logout():
     session.clear()
     return redirect(url_for("login"))
+
+
+@app.route("/settings/password", methods=["GET", "POST"])
+def settings_password():
+    message = None
+    error = None
+    if request.method == "POST":
+        current = (request.form.get("current") or "").strip()
+        new_password = (request.form.get("new") or "").strip()
+        confirm = (request.form.get("confirm") or "").strip()
+        if not verify_password(current):
+            error = "الباسورد الحالي غلط."
+        elif len(new_password) < 10:
+            error = "الباسورد الجديد لازم يكون ١٠ حروف على الأقل."
+        elif new_password != confirm:
+            error = "الباسورد الجديد وتأكيده مش زي بعض."
+        elif save_new_password(new_password):
+            message = "تم تغيير الباسورد. استخدم الباسورد الجديد من المرة الجاية."
+        else:
+            error = "مش قادر أحفظ الباسورد الجديد: %s" % (session_store.last_error or "")
+    return render_template("password.html", error=error, message=message, credit_name=CREDIT_NAME)
 
 
 # ------------------------- الصفحة -------------------------
@@ -381,9 +447,13 @@ def api_logout():
     if MOCK_MODE:
         return jsonify({"ok": True, "authorized": False, "mock": True})
     try:
-        return jsonify({"ok": True, **service.logout()})
+        result = service.logout()
     except TelegramError as exc:
-        return jsonify({"ok": False, "error": str(exc)}), 400
+        result = {"authorized": False}
+    # نمسح الجلسة من التخزين البعيد مهما حصل، ونقفل العميل
+    cleared = session_store.save("")
+    service.reset_client()
+    return jsonify({"ok": True, "authorized": False, "session_cleared": bool(cleared) or not session_store.remote_enabled})
 
 
 # ------------------------- وظايف شغالة في الخلفية -------------------------

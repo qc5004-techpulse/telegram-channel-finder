@@ -22,6 +22,7 @@
     .login-card button:hover { background: #17594a; }
     .login-error { background: #fdecec; color: #a3271f; border-radius: 10px; padding: 10px 12px; font-size: 14px;
       margin-bottom: 14px; }
+    .login-note { font-size: 12px; color: #6b7c78; line-height: 1.8; margin: 14px 0 0; text-align: right; }
     .login-foot { margin-top: 18px; text-align: center; font-size: 12px; color: #8a9a95; }
   </style>
 </head>
@@ -35,6 +36,7 @@
       <label for="password">الباسورد</label>
       <input type="password" id="password" name="password" autocomplete="current-password" autofocus required />
       <button type="submit">دخول</button>
+      <p class="login-note">الباسورد ده اللي بيحمي الموقع — متشاركوش مع حد، وغيّره من «تغيير الباسورد» جوّه الموقع لو حسيت إنه اتكشف.</p>
       <div class="login-foot">تصميم وبرمجة {{ credit_name }}</div>
     </form>
   </div>
