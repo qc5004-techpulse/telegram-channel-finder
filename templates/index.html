@@ -33,6 +33,25 @@
 
     <div class="auth-state" id="authState">بنتحقق من الجلسة…</div>
 
+    <div class="auth-step hidden" id="stepSetup">
+      <div class="setup-note">
+        <b>خطوة أولى: مفاتيح تليجرام (مرة واحدة)</b>
+        <p>محتاج <code>API_ID</code> و <code>API_HASH</code> من حسابك انت في تليجرام:</p>
+        <ol>
+          <li>افتح <a href="https://my.telegram.org" target="_blank" rel="noopener">my.telegram.org</a> من المتصفح.</li>
+          <li>سجّل دخول برقم موبايلك، وهيوصلك كود على تليجرام — اكتبه.</li>
+          <li>اختار <b>API development tools</b>.</li>
+          <li>اكتب اسم التطبيق (أي اسم، مثال: my finder) واختار Platform: <b>Other</b>، واضغط <b>Create application</b>.</li>
+          <li>هتلاقي <b>App api_id</b> (أرقام) و <b>App api_hash</b> (32 حرف) — انسخهم وحطهم هنا.</li>
+        </ol>
+      </div>
+      <div class="row">
+        <input type="text" id="apiIdInput" placeholder="API ID (أرقام)" dir="ltr" inputmode="numeric" />
+        <input type="text" id="apiHashInput" placeholder="API HASH" dir="ltr" />
+        <button class="btn btn-primary" id="saveSetupBtn" type="button">حفظ المفاتيح</button>
+      </div>
+    </div>
+
     <div class="auth-step" id="stepPhone">
       <label>رقم الموبايل (بصيغة دولية)</label>
       <div class="row">

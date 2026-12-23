@@ -149,13 +149,19 @@
       mockMode = !!data.mock_mode;
       if (mockMode) {
         $("authState").innerHTML = "وضع التجربة شغّال: مفيش اتصال بتليجرام، والنتايج بيانات وهمية للتجربة.";
+        ["stepSetup", "stepPhone", "stepCode", "stepPassword"].forEach((id) => $(id).classList.add("hidden"));
+      } else if (!data.has_credentials) {
+        $("authState").innerHTML = '<span class="pill pill-bad">محتاج مفاتيح تليجرام</span> املأ API_ID و API_HASH الأول.';
         ["stepPhone", "stepCode", "stepPassword"].forEach((id) => $(id).classList.add("hidden"));
+        $("stepSetup").classList.remove("hidden");
+        $("authCard").classList.remove("hidden");
       } else if (data.authorized) {
         $("authState").innerHTML = '<span class="pill pill-ok">الجلسة شغّالة — مسجّل دخول</span>';
-        ["stepPhone", "stepCode", "stepPassword"].forEach((id) => $(id).classList.add("hidden"));
+        ["stepSetup", "stepPhone", "stepCode", "stepPassword"].forEach((id) => $(id).classList.add("hidden"));
       } else {
         const err = data.error ? " — " + data.error : "";
         $("authState").innerHTML = '<span class="pill pill-bad">مش مسجّل دخول</span> سجّل رقمك الأول.' + err;
+        $("stepSetup").classList.add("hidden");
         $("stepPhone").classList.remove("hidden");
         $("authCard").classList.remove("hidden");
       }
@@ -166,6 +172,22 @@
 
   function bindAuth() {
     $("authToggle").addEventListener("click", () => $("authCard").classList.toggle("hidden"));
+
+    $("saveSetupBtn").addEventListener("click", async () => {
+      const apiId = $("apiIdInput").value.trim();
+      const apiHash = $("apiHashInput").value.trim();
+      if (!apiId || !apiHash) return toast("اكتب API ID و API HASH الأول.", "err");
+      $("saveSetupBtn").disabled = true;
+      try {
+        const data = await api("/api/setup", { api_id: apiId, api_hash: apiHash });
+        if (!data.ok) return toast(data.error || "مش قادر أحفظ المفاتيح.", "err");
+        $("apiHashInput").value = "";
+        toast("المفاتيح اتحفظت. اكتب رقمك وكود تليجرام دلوقتي.", "ok");
+        refreshStatus();
+      } finally {
+        $("saveSetupBtn").disabled = false;
+      }
+    });
 
     $("sendCodeBtn").addEventListener("click", async () => {
       const phone = $("phoneInput").value.trim();

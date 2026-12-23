@@ -81,6 +81,24 @@ class TelegramService:
             await self._client.connect()
         return self._client
 
+    def reset_client(self):
+        """يقفل العميل الحالي عشان يتبني من جديد بمفاتيح تانية."""
+        client = self._client
+        self._client = None
+        if client is None:
+            return
+
+        async def _close():
+            try:
+                await client.disconnect()
+            except Exception:  # noqa: BLE001
+                pass
+
+        try:
+            self._run(_close(), timeout=20)
+        except Exception:  # noqa: BLE001
+            pass
+
     def _persist(self):
         """يحفظ الجلسة الحالية في التخزين البعيد (Supabase)."""
         if self._store is None or self._client is None:

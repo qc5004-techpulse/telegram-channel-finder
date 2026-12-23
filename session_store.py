@@ -108,6 +108,38 @@ class SessionStore:
             self.last_error = "حفظ الجلسة في Supabase فشل: %s" % exc
             return False
 
+    # ---------- صفوف عامة (إعدادات التطبيق) ----------
+    def load_row(self, row_id):
+        """يقرأ قيمة صف معيّن (بنستخدمه لحفظ API_ID/API_HASH بعد أول إعداد)."""
+        if not self.remote_enabled:
+            return ""
+        query = "id=eq.%d&select=session" % int(row_id)
+        try:
+            raw = self._request("GET", self._endpoint(query))
+            rows = json.loads(raw) if raw.strip() else []
+            return (rows[0].get("session") or "") if rows else ""
+        except Exception as exc:  # noqa: BLE001
+            self.last_error = "قراءة إعدادات التطبيق فشلت: %s" % exc
+            return ""
+
+    def save_row(self, row_id, value):
+        if not self.remote_enabled:
+            self.last_error = "Supabase غير متظبّط."
+            return False
+        payload = [{
+            "id": int(row_id),
+            "session": value or "",
+            "updated_at": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
+        }]
+        try:
+            self._request("POST", self._endpoint("on_conflict=id"), data=payload,
+                          headers={"Prefer": "resolution=merge-duplicates,return=minimal"})
+            self.last_error = None
+            return True
+        except Exception as exc:  # noqa: BLE001
+            self.last_error = "حفظ إعدادات التطبيق فشل: %s" % exc
+            return False
+
     # ---------- مساعدات ----------
     def current(self):
         with self._lock:

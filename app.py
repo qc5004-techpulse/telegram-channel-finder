@@ -23,6 +23,7 @@ import hmac
 import io
 import json
 import os
+import re
 import secrets
 import sys
 import threading
@@ -107,8 +108,38 @@ session_store = SessionStore(
 if not MOCK_MODE:
     try:
         session_store.load()
+        load_saved_credentials()
     except Exception:  # noqa: BLE001
         pass
+
+CONFIG_ROW_ID = 2  # صف إعدادات التطبيق (API_ID/API_HASH) في نفس الجدول
+
+
+def _apply_credentials(api_id, api_hash):
+    api_id = str(api_id or "").strip()
+    api_hash = str(api_hash or "").strip()
+    if not (api_id and api_hash):
+        return False
+    if service.api_id != api_id or service.api_hash != api_hash:
+        service.reset_client()
+    service.api_id = api_id
+    service.api_hash = api_hash
+    return True
+
+
+def load_saved_credentials():
+    """لو المفاتيح مش في متغيرات البيئة، نجيبها من اللي اتحفظ في الموقع."""
+    if service.api_id and service.api_hash:
+        return True
+    raw = session_store.load_row(CONFIG_ROW_ID)
+    if not raw:
+        return False
+    try:
+        data = json.loads(raw)
+    except Exception:  # noqa: BLE001
+        return False
+    return _apply_credentials(data.get("api_id"), data.get("api_hash"))
+
 
 service = TelegramService(
     api_id=(os.environ.get("TG_API_ID") or os.environ.get("API_ID") or "").strip(),
@@ -259,6 +290,11 @@ def index():
 @app.route("/api/status")
 def api_status():
     settings = load_settings()
+    if not (service.api_id and service.api_hash):
+        try:
+            load_saved_credentials()
+        except Exception:  # noqa: BLE001
+            pass
     status = {"mock_mode": MOCK_MODE, "has_credentials": bool(service.api_id and service.api_hash),
               "authorized": False, "error": None, "settings": settings,
               "session_store": session_store.describe()}
@@ -285,6 +321,25 @@ def api_settings():
         settings["messages_per_channel"] = max(10, min(200, int(messages)))
         save_settings(settings)
     return jsonify(settings)
+
+
+# ------------------------- إعداد أول مرة (API_ID / API_HASH) -------------------------
+@app.route("/api/setup", methods=["POST"])
+def api_setup():
+    payload = request.get_json(silent=True) or {}
+    api_id = str(payload.get("api_id") or "").strip()
+    api_hash = str(payload.get("api_hash") or "").strip()
+    if not api_id.isdigit() or not (4 <= len(api_id) <= 12):
+        return jsonify({"ok": False, "error": "API ID لازم يكون أرقام بس (زي 1234567)."}), 400
+    if not re.fullmatch(r"[0-9a-fA-F]{32}", api_hash):
+        return jsonify({"ok": False, "error": "API HASH لازم يكون 32 حرف/رقم (زي 0123456789abcdef0123456789abcdef)."}), 400
+    if not session_store.remote_enabled:
+        return jsonify({"ok": False, "error": "التخزين السحابي مش متظبّط على السيرفر، فمش هينفع أحفظ المفاتيح."}), 500
+    saved = session_store.save_row(CONFIG_ROW_ID, json.dumps({"api_id": api_id, "api_hash": api_hash}))
+    if not saved:
+        return jsonify({"ok": False, "error": "مش قادر أحفظ المفاتيح: %s" % (session_store.last_error or "")}), 500
+    _apply_credentials(api_id, api_hash)
+    return jsonify({"ok": True, "has_credentials": True})
 
 
 # ------------------------- تسجيل الدخول لتليجرام -------------------------
