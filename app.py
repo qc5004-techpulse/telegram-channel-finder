@@ -37,21 +37,28 @@ BASE_DIR = Path(__file__).resolve().parent
 DATA_DIR = BASE_DIR / "data"
 
 
-def load_env(path):
-    """قارئ بسيط لملف .env للتشغيل المحلي (على الاستضافة بنستخدم متغيرات البيئة)."""
-    if not path.exists():
-        return
-    for raw_line in path.read_text(encoding="utf-8").splitlines():
-        line = raw_line.strip()
-        if not line or line.startswith("#") or "=" not in line:
+def load_env(*paths):
+    """قارئ بسيط لملفات .env.
+
+    محلياً: .env في فولدر المشروع.
+    على الاستضافة: Render بتركّب الـ Secret Files في /etc/secrets/<filename>.
+    متغيرات البيئة الحقيقية دايمًا ليها الأولوية (setdefault).
+    """
+    for path in paths:
+        file_path = Path(path)
+        if not file_path.exists():
             continue
-        key, value = line.split("=", 1)
-        key = key.strip()
-        value = value.strip().strip('"').strip("'")
-        os.environ.setdefault(key, value)
+        for raw_line in file_path.read_text(encoding="utf-8").splitlines():
+            line = raw_line.strip()
+            if not line or line.startswith("#") or "=" not in line:
+                continue
+            key, value = line.split("=", 1)
+            key = key.strip()
+            value = value.strip().strip('"').strip("'")
+            os.environ.setdefault(key, value)
 
 
-load_env(BASE_DIR / ".env")
+load_env(BASE_DIR / ".env", "/etc/secrets/.env", "/etc/secrets/app.env")
 
 DEFAULT_SETTINGS = {
     "max_channels": 20,
