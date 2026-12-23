@@ -1,0 +1,216 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>باحث قنوات تليجرام — بحث بكلمة ومدى سعر، وبحث عن نص</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}" />
+</head>
+<body>
+<div class="page">
+
+  <header class="topbar">
+    <div class="brand">
+      <div class="logo">ت</div>
+      <div>
+        <h1>باحث قنوات تليجرام</h1>
+        <p class="sub">دوّر على قنوات بكلمة ومدى سعر، أو الصق نص واعرف جاي من أنهي قناة</p>
+      </div>
+    </div>
+    <div class="topbar-side">
+      {% if mock_mode %}<span class="pill pill-warn">وضع التجربة (بيانات وهمية)</span>{% endif %}
+      <button class="btn btn-ghost" id="authToggle" type="button">حساب تليجرام</button>
+      <a class="btn btn-ghost" href="/logout" style="text-decoration:none">خروج</a>
+    </div>
+  </header>
+
+  <!-- لوحة تسجيل الدخول -->
+  <section class="card auth-card hidden" id="authCard">
+    <div class="card-head">
+      <h2>تسجيل الدخول بحسابك</h2>
+      <span class="hint">بيتم مرة واحدة، وبعدها الجلسة بتتحفظ على السيرفر وتفضل شغالة بعد أي إعادة تشغيل</span>
+    </div>
+
+    <div class="auth-state" id="authState">بنتحقق من الجلسة…</div>
+
+    <div class="auth-step" id="stepPhone">
+      <label>رقم الموبايل (بصيغة دولية)</label>
+      <div class="row">
+        <input type="tel" id="phoneInput" placeholder="+201001234567" dir="ltr" />
+        <button class="btn btn-primary" id="sendCodeBtn" type="button">ابعت الكود</button>
+      </div>
+    </div>
+
+    <div class="auth-step hidden" id="stepCode">
+      <label>الكود اللي وصل على تليجرام</label>
+      <div class="row">
+        <input type="text" id="codeInput" placeholder="12345" dir="ltr" inputmode="numeric" />
+        <button class="btn btn-primary" id="verifyCodeBtn" type="button">تأكيد الكود</button>
+      </div>
+    </div>
+
+    <div class="auth-step hidden" id="stepPassword">
+      <label>باسورد التحقق بخطوتين (2FA)</label>
+      <div class="row">
+        <input type="password" id="passwordInput" placeholder="••••••••" dir="ltr" />
+        <button class="btn btn-primary" id="verifyPassBtn" type="button">دخول</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- التابات -->
+  <div class="tabs" role="tablist">
+    <button class="tab active" id="tabBtnChannels" data-tab="channels" type="button">بحث قنوات (كلمة + سعر)</button>
+    <button class="tab" id="tabBtnText" data-tab="text" type="button">ابحث عن نص</button>
+  </div>
+
+  <!-- ============ تاب ١: بحث القنوات ============ -->
+  <div id="panelChannels">
+    <section class="card">
+      <form id="searchForm" autocomplete="off">
+        <div class="grid">
+          <div class="field field-wide">
+            <label for="keyword">كلمة البحث</label>
+            <input type="text" id="keyword" name="keyword" placeholder="مثال: مكتب هدوم شبابي" required />
+          </div>
+          <div class="field">
+            <label for="minPrice">أقل سعر (جنيه)</label>
+            <input type="number" id="minPrice" name="min_price" placeholder="200" min="0" step="1" />
+          </div>
+          <div class="field">
+            <label for="maxPrice">أعلى سعر (جنيه)</label>
+            <input type="number" id="maxPrice" name="max_price" placeholder="1000" min="0" step="1" />
+          </div>
+          <div class="field field-btn">
+            <button class="btn btn-primary btn-search" type="submit" id="searchBtn">ابحث</button>
+          </div>
+        </div>
+
+        <details class="advanced">
+          <summary>إعدادات متقدمة (حدود تليجرام)</summary>
+          <div class="grid grid-advanced">
+            <div class="field">
+              <label for="maxChannels">أقصى عدد قنوات تتفّحص</label>
+              <input type="number" id="maxChannels" value="{{ settings.max_channels }}" min="1" max="200" step="1" />
+            </div>
+            <div class="field">
+              <label for="delaySeconds">تأخير بين الطلبات (ثانية)</label>
+              <input type="number" id="delaySeconds" value="{{ settings.delay_seconds }}" min="0.5" max="30" step="0.5" />
+            </div>
+            <div class="field">
+              <label for="messagesPerChannel">عدد الرسائل المقروءة من كل قناة</label>
+              <input type="number" id="messagesPerChannel" value="{{ settings.messages_per_channel }}" min="10" max="200" step="10" />
+            </div>
+            <div class="field field-btn">
+              <button class="btn btn-ghost" type="button" id="saveSettingsBtn">حفظ الإعدادات</button>
+            </div>
+          </div>
+          <p class="hint">قلّل عدد القنوات وزوّد التأخير لو ظهرت رسالة FloodWait من تليجرام.</p>
+        </details>
+      </form>
+    </section>
+
+    <section class="card hidden" id="resultsCard">
+      <div class="card-head results-head">
+        <div>
+          <h2>النتائج</h2>
+          <p class="summary" id="summary"></p>
+        </div>
+        <div class="head-actions">
+          <label class="switch"><input type="checkbox" id="onlyMatched" /> المطابق بس</label>
+          <button class="btn btn-secondary" id="exportBtn" type="button">تصدير Excel</button>
+        </div>
+      </div>
+      <div class="table-wrap">
+        <table id="resultsTable">
+          <thead>
+            <tr>
+              <th>اسم القناة</th>
+              <th>اللينك</th>
+              <th>المشتركين</th>
+              <th>أمثلة أسعار</th>
+              <th>حالة مطابقة السعر</th>
+            </tr>
+          </thead>
+          <tbody id="resultsBody"></tbody>
+        </table>
+      </div>
+      <p class="hint" id="tableHint"></p>
+    </section>
+  </div>
+
+  <!-- ============ تاب ٢: بحث عن نص ============ -->
+  <div id="panelText" class="hidden">
+    <section class="card">
+      <form id="textForm" autocomplete="off">
+        <div class="field">
+          <label for="textQuery">الصق النص هنا</label>
+          <textarea id="textQuery" rows="6" placeholder="الصق رسالة أو بوست من قناة، والبرنامج يقولك النص ده جاي من أنهي قناة — أو أقرب قناة كلامها شبهه"></textarea>
+        </div>
+        <div class="grid grid-text">
+          <div class="field">
+            <label for="textLimit">أقصى عدد رسائل تتفحص</label>
+            <input type="number" id="textLimit" value="100" min="20" max="300" step="20" />
+          </div>
+          <div class="field">
+            <label for="textMaxChannels">أقصى عدد قنوات في النتايج</label>
+            <input type="number" id="textMaxChannels" value="15" min="1" max="50" step="1" />
+          </div>
+          <div class="field field-btn">
+            <button class="btn btn-primary btn-search" type="submit" id="textSearchBtn">ابحث عن النص</button>
+          </div>
+        </div>
+        <p class="hint">البحث بيتم في القنوات والمجموعات العامة اللي تليجرام بيفهرسها: بياخد جملة من النص، يجيب الرسائل اللي فيها كلام قريب، وبعدين يقارن التشابه.</p>
+      </form>
+    </section>
+
+    <section class="card hidden" id="textResultsCard">
+      <div class="card-head results-head">
+        <div>
+          <h2>مصدر النص / أقرب القنوات</h2>
+          <p class="summary" id="textSummary"></p>
+        </div>
+        <div class="head-actions">
+          <button class="btn btn-secondary" id="textExportBtn" type="button">تصدير Excel</button>
+        </div>
+      </div>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>القناة</th>
+              <th>اللينك</th>
+              <th>نسبة التشابه</th>
+              <th>مقتطف الرسالة</th>
+              <th>التاريخ</th>
+            </tr>
+          </thead>
+          <tbody id="textResultsBody"></tbody>
+        </table>
+      </div>
+      <p class="hint" id="textHint"></p>
+    </section>
+  </div>
+
+  <div class="loader hidden" id="loader">
+    <div class="loader-box">
+      <div class="spinner"></div>
+      <p id="loaderText">بندور…</p>
+      <p class="loader-sub">كل قناة بنقرا منها الرسائل، فالعملية ممكن تاخد شوية.</p>
+    </div>
+  </div>
+
+  <div class="toast hidden" id="toast"></div>
+
+  <footer class="foot">
+    <p class="credit">
+      تصميم وبرمجة <b>{{ credit_name }}</b>
+      {% if facebook_url %} · <a href="{{ facebook_url }}" target="_blank" rel="noopener">صفحة الفيسبوك</a>{% endif %}
+    </p>
+    <p>بيانات البحث بتتقرا من حسابك انت، والتطبيق بيحترم حدود تليجرام (تأخير بين الطلبات).</p>
+  </footer>
+</div>
+
+<script src="{{ url_for('static', filename='app.js') }}"></script>
+</body>
+</html>

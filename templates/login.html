@@ -1,0 +1,42 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>دخول — باحث قنوات تليجرام</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}" />
+  <style>
+    .login-wrap { min-height: 100vh; display: flex; align-items: center; justify-content: center; padding: 24px; }
+    .login-card { width: 100%; max-width: 420px; background: #fff; border-radius: 18px; padding: 28px 24px;
+      box-shadow: 0 18px 50px rgba(15, 40, 35, .12); border: 1px solid rgba(31, 111, 92, .12); }
+    .login-card .logo { width: 54px; height: 54px; border-radius: 14px; display: flex; align-items: center;
+      justify-content: center; font-size: 26px; font-weight: 700; color: #fff; background: #1f6f5c; margin-bottom: 14px; }
+    .login-card h1 { font-size: 21px; margin: 0 0 6px; }
+    .login-card p.sub { color: #6b7c78; font-size: 14px; margin: 0 0 20px; line-height: 1.7; }
+    .login-card label { display: block; font-size: 13px; font-weight: 600; margin-bottom: 8px; color: #29413b; }
+    .login-card input[type=password] { width: 100%; padding: 13px 14px; border-radius: 12px; font-size: 16px;
+      border: 1.5px solid #d8e3df; outline: none; box-sizing: border-box; }
+    .login-card input[type=password]:focus { border-color: #1f6f5c; box-shadow: 0 0 0 3px rgba(31,111,92,.12); }
+    .login-card button { width: 100%; margin-top: 14px; padding: 13px; border: 0; border-radius: 12px; cursor: pointer;
+      background: #1f6f5c; color: #fff; font-size: 16px; font-weight: 700; font-family: inherit; }
+    .login-card button:hover { background: #17594a; }
+    .login-error { background: #fdecec; color: #a3271f; border-radius: 10px; padding: 10px 12px; font-size: 14px;
+      margin-bottom: 14px; }
+    .login-foot { margin-top: 18px; text-align: center; font-size: 12px; color: #8a9a95; }
+  </style>
+</head>
+<body>
+  <div class="login-wrap">
+    <form class="login-card" method="post" action="{{ url_for('login') }}">
+      <div class="logo">ت</div>
+      <h1>باحث قنوات تليجرام</h1>
+      <p class="sub">الصفحة دي محمية. اكتب الباسورد اللي اتبعتلك عشان تدخل.</p>
+      {% if error %}<div class="login-error">{{ error }}</div>{% endif %}
+      <label for="password">الباسورد</label>
+      <input type="password" id="password" name="password" autocomplete="current-password" autofocus required />
+      <button type="submit">دخول</button>
+      <div class="login-foot">تصميم وبرمجة {{ credit_name }}</div>
+    </form>
+  </div>
+</body>
+</html>
